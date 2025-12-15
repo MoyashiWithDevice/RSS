@@ -21,6 +21,12 @@ Web ページ上で一覧表示・絞り込みができるアプリケーショ�
 ---
 
 ## セットアップ手順
+リポジトリのクローン
+```
+git clone https://github.com/MoyashiWithDevice/RSS
+
+cd RSS
+```
 
 ### 1. 依存関係のインストール
 

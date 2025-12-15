@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>ニュース一覧</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 20px;
+        }
+
+        .controls {
+            margin-bottom: 16px;
+        }
+
+        .news-item {
+            border-bottom: 1px solid #ccc;
+            padding: 12px 0;
+        }
+
+        .news-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .news-title a {
+            text-decoration: none;
+            color: #0066cc;
+        }
+
+        .news-meta {
+            font-size: 12px;
+            color: #666;
+            margin: 4px 0;
+        }
+
+        .tags {
+            margin-top: 6px;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #eef;
+            color: #333;
+            padding: 2px 8px;
+            margin-right: 6px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .primary {
+            background: #cce5ff;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>ニュース一覧</h1>
+
+    <div class="controls">
+        カテゴリ：
+        <select id="categorySelect">
+            <option value="all">すべて</option>
+            <option value="ビジネス">ビジネス</option>
+            <option value="ネットワーク">ネットワーク</option>
+            <option value="テクノロジー">テクノロジー</option>
+        </select>
+
+        <button id="refreshBtn">更新</button>
+        <span id="loading" style="margin-left:10px; display:none;">
+            更新中…
+        </span>
+    </div>
+
+    <div id="newsList"></div>
+
+    <script>
+        let allNews = [];
+        let isLoading = false;
+
+        async function loadNews(refresh = false) {
+            if (isLoading) return;
+
+            const loadingEl = document.getElementById('loading');
+            const refreshBtn = document.getElementById('refreshBtn');
+
+            try {
+                isLoading = true;
+                loadingEl.style.display = 'inline';
+                refreshBtn.disabled = true;
+
+                const url = refresh
+                    ? '/api/news?refresh=1'
+                    : '/api/news';
+
+                const res = await fetch(url);
+                allNews = await res.json();
+                renderNews();
+
+            } catch (e) {
+                alert('ニュースの更新に失敗しました');
+                console.error(e);
+            } finally {
+                isLoading = false;
+                loadingEl.style.display = 'none';
+                refreshBtn.disabled = false;
+            }
+        }
+
+        function renderNews() {
+            const list = document.getElementById('newsList');
+            list.innerHTML = '';
+
+            const selectedCategory =
+                document.getElementById('categorySelect').value;
+
+            const filtered = allNews.filter(item => {
+                if (selectedCategory === 'all') return true;
+
+                // primary 優先、なければ tags も見る
+                if (item.primary === selectedCategory) return true;
+                if (Array.isArray(item.tags) && item.tags.includes(selectedCategory)) {
+                    return true;
+                }
+                return false;
+            });
+
+            if (filtered.length === 0) {
+                list.textContent = '該当するニュースがありません。';
+                return;
+            }
+
+            for (const item of filtered) {
+                const div = document.createElement('div');
+                div.className = 'news-item';
+
+                div.innerHTML = `
+          <div class="news-title">
+            <a href="${item.link}" target="_blank" rel="noopener">
+              ${item.title}
+            </a>
+          </div>
+          <div class="news-meta">
+            公開日: ${item.pubDate || '不明'}
+          </div>
+          <div class="news-desc">
+            ${item.description || ''}
+          </div>
+          <div class="tags">
+            ${renderTags(item)}
+          </div>
+        `;
+
+                list.appendChild(div);
+            }
+        }
+
+        function renderTags(item) {
+            let html = '';
+
+            if (item.primary) {
+                html += `<span class="tag primary">${item.primary}</span>`;
+            }
+
+            if (Array.isArray(item.tags)) {
+                for (const tag of item.tags) {
+                    if (tag === item.primary) continue;
+                    html += `<span class="tag">${tag}</span>`;
+                }
+            }
+
+            return html;
+        }
+
+        document.getElementById('categorySelect')
+            .addEventListener('change', renderNews);
+
+        document.getElementById('refreshBtn')
+            .addEventListener('click', () => loadNews(true));
+
+        // 初期ロード（JSONから）
+        loadNews(false);
+    </script>
+</body>
+
+</html>
